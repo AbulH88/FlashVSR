@@ -578,77 +578,76 @@ with gr.Blocks() as demo:
     num_persistent_param_in_dit_slider = gr.Slider(minimum=0, maximum=10000000, step=100000, label="Persistent Parameters in DiT", value=0, interactive=True)
     
     with gr.Tabs():
-                with gr.TabItem("Video"):
+        with gr.TabItem("Video"):
+            with gr.Row():
+                with gr.Column():
+                    video_input = gr.Video(label="Input Video")
+                    video_scale_slider = gr.Slider(minimum=1, maximum=4, step=1, label="Scale Factor", value=4)
+                    video_num_inference_steps_slider = gr.Slider(minimum=1, maximum=100, step=1, label="Inference Steps", value=20)
+                    video_tiled_checkbox = gr.Checkbox(label="Tiled VAE", value=True)
+                    video_tiled_dit_checkbox = gr.Checkbox(label="Tiled DiT", value=False)
                     with gr.Row():
-                        with gr.Column():
-                            video_input = gr.Video(label="Input Video")
-                            video_scale_slider = gr.Slider(minimum=1, maximum=4, step=1, label="Scale Factor", value=4)
-                            video_num_inference_steps_slider = gr.Slider(minimum=1, maximum=100, step=1, label="Inference Steps", value=20)
-                            video_tiled_checkbox = gr.Checkbox(label="Tiled VAE", value=True)
-                            video_tiled_dit_checkbox = gr.Checkbox(label="Tiled DiT", value=False)
-                            with gr.Row():
-                                video_tile_size_h_slider = gr.Slider(minimum=32, maximum=256, step=16, label="VAE Tile Size Height", value=32)
-                                video_tile_size_w_slider = gr.Slider(minimum=32, maximum=256, step=16, label="VAE Tile Size Width", value=64)
-                            with gr.Row():
-                                video_tile_stride_h_slider = gr.Slider(minimum=16, maximum=128, step=16, label="VAE Tile Stride Height", value=16)
-                                video_tile_stride_w_slider = gr.Slider(minimum=16, maximum=128, step=16, label="VAE Tile Stride Width", value=32)
-                            with gr.Row():
-                                video_dit_tile_size_slider = gr.Slider(minimum=64, maximum=512, step=16, label="DiT Tile Size", value=256)
-                                video_dit_tile_overlap_slider = gr.Slider(minimum=8, maximum=128, step=8, label="DiT Tile Overlap", value=24)
-                            video_run_button = gr.Button("Run Video Inference")
-                        with gr.Column():
-                            video_output = gr.Video(label="Output Video")
-        
-                with gr.TabItem("Image"):
+                        video_tile_size_h_slider = gr.Slider(minimum=32, maximum=256, step=16, label="VAE Tile Size Height", value=32)
+                        video_tile_size_w_slider = gr.Slider(minimum=32, maximum=256, step=16, label="VAE Tile Size Width", value=64)
                     with gr.Row():
-                        with gr.Column():
-                            process_mode_radio = gr.Radio(
-                                ["Single File", "Batch Folder"], label="Processing Mode", value="Single File"
-                            )
-                            image_input_path_textbox = gr.Textbox(label="Input Path (Folder for Batch)", placeholder="Enter folder path for batch processing", visible=False)
-                            image_input_upload_component = gr.Image(type="filepath", label="Upload Image (Single File)", visible=True)
-                            
-                            image_output_folder_path_textbox = gr.Textbox(label="Output Folder Path", placeholder="Enter folder path to save outputs", value="outputs")
-                            
-                            image_scale_slider = gr.Slider(minimum=1, maximum=4, step=1, label="Scale Factor", value=4)
-                            image_num_inference_steps_slider = gr.Slider(minimum=1, maximum=100, step=1, label="Inference Steps", value=20)
-                            image_num_frames_for_sequence_slider = gr.Slider(minimum=1, maximum=25, step=1, label="Frames per Tile (Image)", value=25)
-                            image_tiled_checkbox = gr.Checkbox(label="Tiled VAE", value=True)
-                            image_tiled_dit_checkbox = gr.Checkbox(label="Tiled DiT", value=True)
-                            with gr.Row():
-                                image_tile_size_h_slider = gr.Slider(minimum=32, maximum=256, step=16, label="VAE Tile Size Height", value=32)
-                                image_tile_size_w_slider = gr.Slider(minimum=32, maximum=256, step=16, label="VAE Tile Size Width", value=64)
-                            with gr.Row():
-                                image_tile_stride_h_slider = gr.Slider(minimum=16, maximum=128, step=16, label="VAE Tile Stride Height", value=16)
-                                image_tile_stride_w_slider = gr.Slider(minimum=16, maximum=128, step=16, label="VAE Tile Stride Width", value=32)
-                            with gr.Row():
-                                image_dit_tile_size_slider = gr.Slider(minimum=64, maximum=512, step=16, label="DiT Tile Size", value=256)
-                                image_dit_tile_overlap_slider = gr.Slider(minimum=8, maximum=128, step=8, label="DiT Tile Overlap", value=24)
-                            image_run_inference_button = gr.Button("Run Inference")
-                        with gr.Column():
-                            image_output = gr.Image(type="pil", label="Output Image (Single File Mode)", visible=True)
-                            image_batch_status_text = gr.Textbox(label="Batch Status", interactive=False, visible=False)
-        
-        
-            # Dynamic visibility for image input components
-            process_mode_radio.change(
-                lambda mode: gr.Image(visible=mode == "Single File"),
-                inputs=[process_mode_radio],
-                outputs=[image_input_upload_component]
-            ).then(
-                lambda mode: gr.Textbox(visible=mode == "Batch Folder"),
-                inputs=[process_mode_radio],
-                outputs=[image_input_path_textbox]
-            ).then(
-                lambda mode: gr.Image(visible=mode == "Single File"),
-                inputs=[process_mode_radio],
-                outputs=[image_output]
-            ).then(
-                lambda mode: gr.Textbox(visible=mode == "Batch Folder"),
-                inputs=[process_mode_radio],
-                outputs=[image_batch_status_text]
-            )
-        
+                        video_tile_stride_h_slider = gr.Slider(minimum=16, maximum=128, step=16, label="VAE Tile Stride Height", value=16)
+                        video_tile_stride_w_slider = gr.Slider(minimum=16, maximum=128, step=16, label="VAE Tile Stride Width", value=32)
+                    with gr.Row():
+                        video_dit_tile_size_slider = gr.Slider(minimum=64, maximum=512, step=16, label="DiT Tile Size", value=256)
+                        video_dit_tile_overlap_slider = gr.Slider(minimum=8, maximum=128, step=8, label="DiT Tile Overlap", value=24)
+                    video_run_button = gr.Button("Run Video Inference")
+                with gr.Column():
+                    video_output = gr.Video(label="Output Video")
+
+        with gr.TabItem("Image"):
+            with gr.Row():
+                with gr.Column():
+                    process_mode_radio = gr.Radio(
+                        ["Single File", "Batch Folder"], label="Processing Mode", value="Single File"
+                    )
+                    image_input_path_textbox = gr.Textbox(label="Input Path (Folder for Batch)", placeholder="Enter folder path for batch processing", visible=False)
+                    image_input_upload_component = gr.Image(type="filepath", label="Upload Image (Single File)", visible=True)
+                    
+                    image_output_folder_path_textbox = gr.Textbox(label="Output Folder Path", placeholder="Enter folder path to save outputs", value="outputs")
+                    
+                    image_scale_slider = gr.Slider(minimum=1, maximum=4, step=1, label="Scale Factor", value=4)
+                    image_num_inference_steps_slider = gr.Slider(minimum=1, maximum=100, step=1, label="Inference Steps", value=20)
+                    image_num_frames_for_sequence_slider = gr.Slider(minimum=1, maximum=25, step=1, label="Frames per Tile (Image)", value=25)
+                    image_tiled_checkbox = gr.Checkbox(label="Tiled VAE", value=True)
+                    image_tiled_dit_checkbox = gr.Checkbox(label="Tiled DiT", value=True)
+                    with gr.Row():
+                        image_tile_size_h_slider = gr.Slider(minimum=32, maximum=256, step=16, label="VAE Tile Size Height", value=32)
+                        image_tile_size_w_slider = gr.Slider(minimum=32, maximum=256, step=16, label="VAE Tile Size Width", value=64)
+                    with gr.Row():
+                        image_tile_stride_h_slider = gr.Slider(minimum=16, maximum=128, step=16, label="VAE Tile Stride Height", value=16)
+                        image_tile_stride_w_slider = gr.Slider(minimum=16, maximum=128, step=16, label="VAE Tile Stride Width", value=32)
+                    with gr.Row():
+                        image_dit_tile_size_slider = gr.Slider(minimum=64, maximum=512, step=16, label="DiT Tile Size", value=256)
+                        image_dit_tile_overlap_slider = gr.Slider(minimum=8, maximum=128, step=8, label="DiT Tile Overlap", value=24)
+                    image_run_inference_button = gr.Button("Run Inference")
+                with gr.Column():
+                    image_output = gr.Image(type="pil", label="Output Image (Single File Mode)", visible=True)
+                    image_batch_status_text = gr.Textbox(label="Batch Status", interactive=False, visible=False)
+
+    # Dynamic visibility for image input components
+    process_mode_radio.change(
+        lambda mode: gr.Image(visible=mode == "Single File"),
+        inputs=[process_mode_radio],
+        outputs=[image_input_upload_component]
+    ).then(
+        lambda mode: gr.Textbox(visible=mode == "Batch Folder"),
+        inputs=[process_mode_radio],
+        outputs=[image_input_path_textbox]
+    ).then(
+        lambda mode: gr.Image(visible=mode == "Single File"),
+        inputs=[process_mode_radio],
+        outputs=[image_output]
+    ).then(
+        lambda mode: gr.Textbox(visible=mode == "Batch Folder"),
+        inputs=[process_mode_radio],
+        outputs=[image_batch_status_text]
+    )
+
     video_run_button.click(
         fn=run_inference,
         inputs=[video_input, video_scale_slider, video_tiled_checkbox, video_tile_size_h_slider, video_tile_size_w_slider, video_tile_stride_h_slider, video_tile_stride_w_slider, num_persistent_param_in_dit_slider, video_tiled_dit_checkbox, video_dit_tile_size_slider, video_dit_tile_overlap_slider, video_num_inference_steps_slider],
@@ -677,6 +676,5 @@ with gr.Blocks() as demo:
         ],
         outputs=[image_output, image_batch_status_text],
     )
-
 
 demo.launch()
