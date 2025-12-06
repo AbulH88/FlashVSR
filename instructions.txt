@@ -1,0 +1,108 @@
+
+Hello! As requested, here are the manual instructions to fix the bugs in the image upscaling feature.
+
+There are two files to edit. Please follow the steps carefully.
+
+================================================================================
+Step 1: Fix the VAE Tiling Bug
+================================================================================
+
+1. Open this file:
+   diffsynth/models/wan_video_vae.py
+
+2. Find the function named `build_1d_mask`. It looks like this:
+
+   def build_1d_mask(self, length, is_bound_0, is_bound_1, border_width):
+       x = torch.ones((length,))
+       if not is_bound_0:
+           x[:border_width] = (torch.arange(border_width) + 1) / border_width
+       if not is_bound_1:
+           x[-border_width:] = torch.flip((torch.arange(border_width) + 1) / border_width, dims=(0,))
+       return x
+
+3. Replace that entire function with the following corrected code:
+
+   def build_1d_mask(self, length, is_bound_0, is_bound_1, border_width):
+       x = torch.ones((length,))
+       if length == 0:
+           return x
+       if not is_bound_0:
+           slice_len = min(length, border_width)
+           ramp = (torch.arange(border_width, device=x.device) + 1) / border_width
+           x[:slice_len] = ramp[:slice_len]
+       if not is_bound_1:
+           slice_len = min(length, border_width)
+           ramp = torch.flip((torch.arange(border_width, device=x.device) + 1) / border_width, dims=(0,))
+           x[-slice_len:] = ramp[-slice_len:]
+       return x
+
+
+================================================================================
+Step 2: Fix the Image Inference Logic in the WebUI
+================================================================================
+
+1. Open this file:
+   examples/WanVSR/webui.py
+
+2. Find the function named `run_inference_image`. It starts like this:
+
+   def run_inference_image(image, scale, tiled_dit, ...):
+
+3. Replace that entire function with the following corrected code. This version calls a separate, self-contained script to perform the inference, which is a more robust approach.
+
+   def run_inference_image(image, scale, tiled_dit, dit_tile_size, dit_tile_overlap, vae_tiled, vae_tile_size_h, vae_tile_size_w, vae_tile_stride_h, vae_tile_stride_w, num_persistent_param_in_dit):
+       # Save the uploaded image to a temporary file
+       temp_input_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), "temp_input_image.png")
+       image.save(temp_input_path)
+       
+       # Define the output path
+       output_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), "temp_output_image.png")
+
+       # Construct the command to run the inference script
+       command = [
+           sys.executable, # Use the current Python interpreter
+           os.path.join(os.path.abspath(os.path.dirname(__file__)), "infer_flashvsr_image_tiled.py"),
+           temp_input_path,
+           output_path,
+           "--scale", str(scale),
+           "--dit_tile_size", str(dit_tile_size),
+           "--dit_tile_overlap", str(dit_tile_overlap),
+           "--vae_tile_size_h", str(vae_tile_size_h),
+           "--vae_tile_size_w", str(vae_tile_size_w),
+           "--vae_tile_stride_h", str(vae_tile_stride_h),
+           "--vae_tile_stride_w", str(vae_tile_stride_w),
+           "--num_persistent_param_in_dit", str(num_persistent_param_in_dit),
+       ]
+       if tiled_dit:
+           command.append("--tiled_dit")
+       if vae_tiled:
+           command.append("--vae_tiled")
+
+       # Run the script as a subprocess
+       try:
+           print(f"Running command: {' '.join(command)}")
+           result = subprocess.run(command, check=True, capture_output=True, text=True)
+           print("Inference script stdout:")
+           print(result.stdout)
+           if result.stderr:
+               print("Inference script stderr:")
+               print(result.stderr)
+
+           # Load the upscaled image and return it
+           upscaled_image = Image.open(output_path)
+           return upscaled_image
+       except subprocess.CalledProcessError as e:
+           print(f"Error running inference script: {e}")
+           print(f"Stdout: {e.stdout}")
+           print(f"Stderr: {e.stderr}")
+           raise gr.Error(f"Inference failed: {e.stderr if e.stderr else e.stdout}")
+       finally:
+           # Clean up temporary files
+           if os.path.exists(temp_input_path):
+               os.remove(temp_input_path)
+           if os.path.exists(output_path):
+               os.remove(output_path)
+
+================================================================================
+
+After you have made these two changes, please try running the WebUI and the 4x image upscaling again. The errors should be resolved.
