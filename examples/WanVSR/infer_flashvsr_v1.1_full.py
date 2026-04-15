@@ -360,7 +360,7 @@ def run_inference(
     os.makedirs(output_dir, exist_ok=True)
     output_filename = f"FlashVSR_v1.1_Full_{os.path.basename(video_path).split('.')[0]}_seed0.mp4"
     output_path = os.path.join(output_dir, output_filename)
-    save_video(video, output_path, fps=fps, quality=6)
+    save_video(video, output_path, fps=fps, quality=6, audio_path=video_path)
     
     del pipe
     clean_vram()
@@ -375,6 +375,29 @@ if __name__ == "__main__":
     parser.add_argument("--vae_tile_size_h", type=int, default=32, help="VAE Tile Size Height.")
     parser.add_argument("--vae_tile_size_w", type=int, default=64, help="VAE Tile Size Width.")
     parser.add_argument("--vae_tile_stride_h", type=int, default=16, help="VAE Tile Stride Height.")
+    parser.add_argument("--vae_tile_stride_w", type=int, default=32, help="VAE Tile Stride Width.")
+    parser.add_argument("--num_persistent_param_in_dit", type=int, default=0, help="Number of persistent parameters in DiT for VRAM management.")
+    parser.add_argument("--tiled_dit", action="store_true", help="Enable DiT tiling.")
+    parser.add_argument("--dit_tile_size", type=int, default=256, help="DiT Tile Size.")
+    parser.add_argument("--dit_tile_overlap", type=int, default=24, help="DiT Tile Overlap.")
+
+    args = parser.parse_args()
+
+    # Call run_inference with parsed arguments
+    run_inference(
+        video_path=args.input_video,
+        scale=args.scale,
+        tiled_vae=args.tiled_vae,
+        tile_size_h=args.vae_tile_size_h,
+        tile_size_w=args.vae_tile_size_w,
+        tile_stride_h=args.vae_tile_stride_h,
+        tile_stride_w=args.vae_tile_stride_w,
+        num_persistent_param_in_dit=args.num_persistent_param_in_dit,
+        tiled_dit=args.tiled_dit,
+        dit_tile_size=args.dit_tile_size,
+        dit_tile_overlap=args.dit_tile_overlap
+    )
+ Tile Stride Height.")
     parser.add_argument("--vae_tile_stride_w", type=int, default=32, help="VAE Tile Stride Width.")
     parser.add_argument("--num_persistent_param_in_dit", type=int, default=0, help="Number of persistent parameters in DiT for VRAM management.")
     parser.add_argument("--tiled_dit", action="store_true", help="Enable DiT tiling.")

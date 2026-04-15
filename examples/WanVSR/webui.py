@@ -1,8 +1,9 @@
 import sys
 import os
+import re
+import subprocess
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 import gradio as gr
-import os
 import torch
 import numpy as np
 import torch.nn.functional as F
@@ -36,11 +37,41 @@ def tensor2video(frames: torch.Tensor, return_tensor=False):
     frames_pil = [Image.fromarray(frame) for frame in frames_np]
     return frames_pil
 
-def save_video(frames, save_path, fps=30, quality=5):
-    w = imageio.get_writer(save_path, fps=fps, quality=quality)
-    for f in tqdm(frames, desc=f"Saving {os.path.basename(save_path)}"):
-        w.append_data(np.array(f))
-    w.close()
+def save_video(frames, save_path, fps=30, quality=5, audio_path=None):
+    if audio_path and is_video(audio_path):
+        temp_path = save_path.replace(".mp4", "_no_audio.mp4")
+        w = imageio.get_writer(temp_path, fps=fps, quality=quality)
+        for f in tqdm(frames, desc=f"Saving {os.path.basename(temp_path)}"):
+            w.append_data(np.array(f))
+        w.close()
+        
+        print(f"Merging audio from {audio_path} to {save_path}")
+        cmd = [
+            'ffmpeg', '-y',
+            '-i', temp_path,
+            '-i', audio_path,
+            '-c:v', 'copy',
+            '-c:a', 'aac',
+            '-map', '0:v:0',
+            '-map', '1:a:0?',
+            '-shortest',
+            save_path
+        ]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True)
+            if os.path.exists(save_path):
+                os.remove(temp_path)
+            else:
+                os.rename(temp_path, save_path)
+        except subprocess.CalledProcessError as e:
+            print(f"FFmpeg failed: {e.stderr.decode()}")
+            if os.path.exists(temp_path):
+                os.rename(temp_path, save_path)
+    else:
+        w = imageio.get_writer(save_path, fps=fps, quality=quality)
+        for f in tqdm(frames, desc=f"Saving {os.path.basename(save_path)}"):
+            w.append_data(np.array(f))
+        w.close()
 
 def pil_to_tensor_neg1_1(img: Image.Image, dtype=torch.bfloat16, device='cuda'):
     t = torch.from_numpy(np.asarray(img, np.uint8)).to(device=device, dtype=torch.float32)  # HWC
@@ -371,7 +402,7 @@ def run_inference(video_path, scale, tiled, tile_size_h, tile_size_w, tile_strid
     output_dir = "outputs"
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, f"{os.path.basename(video_path)}_{scale}x.mp4")
-    save_video(video, output_path, fps=fps, quality=6)
+    save_video(video, output_path, fps=fps, quality=6, audio_path=video_path)
     
     del pipe
     clean_vram()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-import os, re, time
+import os, re, time, subprocess
 import numpy as np
 from PIL import Image
 import imageio
@@ -38,12 +38,42 @@ def pil_to_tensor_neg1_1(img: Image.Image, dtype=torch.bfloat16, device='cuda'):
     t = t.permute(2,0,1) / 255.0 * 2.0 - 1.0                                              # CHW in [-1,1]
     return t.to(dtype)
 
-def save_video(frames, save_path, fps=30, quality=5):
+def save_video(frames, save_path, fps=30, quality=5, audio_path=None):
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
-    w = imageio.get_writer(save_path, fps=fps, quality=quality)
-    for f in tqdm(frames, desc=f"Saving {os.path.basename(save_path)}"):
-        w.append_data(np.array(f))
-    w.close()
+    if audio_path and is_video(audio_path):
+        temp_path = save_path.replace(".mp4", "_no_audio.mp4")
+        w = imageio.get_writer(temp_path, fps=fps, quality=quality)
+        for f in tqdm(frames, desc=f"Saving {os.path.basename(temp_path)}"):
+            w.append_data(np.array(f))
+        w.close()
+        
+        print(f"Merging audio from {audio_path} to {save_path}")
+        cmd = [
+            'ffmpeg', '-y',
+            '-i', temp_path,
+            '-i', audio_path,
+            '-c:v', 'copy',
+            '-c:a', 'aac',
+            '-map', '0:v:0',
+            '-map', '1:a:0?',
+            '-shortest',
+            save_path
+        ]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True)
+            if os.path.exists(save_path):
+                os.remove(temp_path)
+            else:
+                os.rename(temp_path, save_path)
+        except subprocess.CalledProcessError as e:
+            print(f"FFmpeg failed: {e.stderr.decode()}")
+            if os.path.exists(temp_path):
+                os.rename(temp_path, save_path)
+    else:
+        w = imageio.get_writer(save_path, fps=fps, quality=quality)
+        for f in tqdm(frames, desc=f"Saving {os.path.basename(save_path)}"):
+            w.append_data(np.array(f))
+        w.close()
 
 def compute_scaled_and_target_dims(w0: int, h0: int, scale: int = 4, multiple: int = 128):
     if w0 <= 0 or h0 <= 0:
@@ -216,7 +246,7 @@ def main():
             color_fix = True,
         )
         video = tensor2video(video)
-        save_video(video, os.path.join(RESULT_ROOT, f"FlashVSR_Full_{name.split('.')[0]}_seed{seed}.mp4"), fps=fps, quality=6)
+        save_video(video, os.path.join(RESULT_ROOT, f"FlashVSR_Full_{name.split('.')[0]}_seed{seed}.mp4"), fps=fps, quality=6, audio_path=p)
 
     print("Done.")
 
